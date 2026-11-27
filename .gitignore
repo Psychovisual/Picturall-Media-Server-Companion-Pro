@@ -1,0 +1,8 @@
+node_modules/
+/pkg
+/*.tgz
+/dist
+DEBUG-*
+/.yarn
+/.vscode
+release-notes.md

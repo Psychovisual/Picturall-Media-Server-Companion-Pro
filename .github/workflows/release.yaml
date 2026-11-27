@@ -1,0 +1,61 @@
+name: Release
+
+# Run by hand from the Actions tab once CI on main is green.
+# Publishes a GitHub Release named after the version in package.json, with the module .tgz
+# and the matching section of CHANGELOG.md as release notes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+      - name: Read version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Stop if this version is already released
+        run: |
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::v${VERSION} is already released. Bump the version in package.json first."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - run: npx companion-module-build
+      - name: Extract release notes
+        run: |
+          awk -v v="## ${VERSION}" '
+            index($0, v) == 1 { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::CHANGELOG.md has no '## ${VERSION}' section."
+            exit 1
+          fi
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - name: Publish
+        run: |
+          gh release create "v${VERSION}" picturall-pro-dual-${VERSION}.tgz \
+            --title "Picturall Pro Dual ${VERSION}" \
+            --notes-file release-notes.md \
+            --target "${GITHUB_SHA}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
