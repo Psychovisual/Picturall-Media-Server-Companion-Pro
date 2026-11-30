@@ -8,6 +8,7 @@ Ready for other people's rigs.
 
 - New connections start with empty Main and Backup addresses, and with a few example macros instead of our rig's macro names.
 - "Both" now reads "Main and Backup" everywhere: the default target, every action's Target, and the feedbacks' Check on.
+- A new action's Target starts on the connection's default target, so it shows "Main and Backup" instead of "Default". Actions set to Default keep following the connection setting, and the dropdown now names it, e.g. "Main and Backup (follows the connection default)".
 - Connections made with 0.1 or 0.2 keep their addresses and macros. If one never saved a macro list, it gets the 0.2.0 list of our macro names back.
 
 **Which machines need it:** the Companion machine only.
@@ -16,7 +17,7 @@ Ready for other people's rigs.
 
 1. Import the package over 0.2.0: your existing connection keeps 192.168.10.21 / .22 and your macros.
 2. Add a second, test connection: its addresses are empty and its macros are the examples. Delete it after.
-3. Open any action: Target shows Default, Main and Backup, Main only, Backup only.
+3. Add a new action: its Target shows Main and Backup. A 0.2.0 action set to Default shows "Main and Backup (follows the connection default)".
 
 ## 0.2.0
 

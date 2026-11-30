@@ -17,7 +17,7 @@ The connection is green when both servers answer, amber ("Backup offline") when 
 
 ## Target
 
-Every action has a **Target**: Default, Main and Backup, Main only or Backup only. It can also be an expression that returns `both`, `main`, `backup` or `default`, so one custom variable can point a whole page at one server.
+Every action has a **Target**: Main and Backup, Main only or Backup only. A new action starts on the connection's _Default target_. The last choice, e.g. _Main and Backup (follows the connection default)_, keeps following that setting if you change it later. It can also be an expression that returns `both`, `main`, `backup` or `default`, so one custom variable can point a whole page at one server.
 
 Commands go to every targeted server at the same moment. If a targeted server is offline, the others still get the command and the log says which server missed it.
 

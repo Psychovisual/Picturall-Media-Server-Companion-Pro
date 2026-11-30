@@ -9,7 +9,7 @@ import {
 	type ColorSetting,
 } from './effects.js'
 import { pixelsToPosition, topLeftPixelsToPosition, type Macro, type Position } from './position.js'
-import { TARGET_FIELD } from './actions.js'
+import { targetField } from './actions.js'
 import { Cmd, LayerCmd } from './protocol.js'
 import type { ServerState } from './state.js'
 
@@ -178,6 +178,7 @@ const round = (v: number) => Math.round(v * 1e6) / 1e6
 export function buildLayerActions(host: LayerActionHost): CompanionActionDefinitions<LayerActionsSchema> {
 	const c = host.controller
 	const macros = host.getMacros()
+	const TARGET_FIELD = targetField(c.defaultTarget)
 
 	const send = (target: unknown, build: () => string | string[]) => {
 		let cmds: string | string[]

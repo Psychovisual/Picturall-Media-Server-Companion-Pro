@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { targetField } from '../src/actions.js'
 import { DEFAULT_CONFIG } from '../src/config.js'
 import { keepPre021Defaults } from '../src/upgrades.js'
 import { EFFECT_CHOICES, effectName } from '../src/effects.js'
@@ -161,5 +162,21 @@ describe('0.2.1 defaults and upgrade', () => {
 		expect(out.backupHost).toBe('192.168.10.22')
 		expect(parseMacros(String(out.macros))).toHaveLength(14)
 		expect(run(null).updatedConfig).toBeNull()
+	})
+})
+
+describe('Target option', () => {
+	it('new actions start on the connection default, and Default names the servers', () => {
+		const f = targetField('both') as { default: string; choices: { id: string; label: string }[] }
+		expect(f.default).toBe('both')
+		expect(f.choices.map((c) => c.label)).toEqual([
+			'Main and Backup',
+			'Main only',
+			'Backup only',
+			'Main and Backup (follows the connection default)',
+		])
+		const m = targetField('main') as { default: string; choices: { id: string; label: string }[] }
+		expect(m.default).toBe('main')
+		expect(m.choices.at(-1)).toEqual({ id: 'default', label: 'Main only (follows the connection default)' })
 	})
 })
