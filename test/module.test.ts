@@ -92,7 +92,6 @@ describe('module in a stand-in Companion', () => {
 				'layer_capture_macro',
 				'layer_opacity',
 				'layer_rotation',
-				'layer_draw_mode',
 				'layer_color',
 				'layer_color_all',
 				'layer_color_reset',

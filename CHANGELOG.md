@@ -2,25 +2,27 @@
 
 ## 0.2.0
 
-Layer looks from Companion: position, macros, opacity, rotation, draw mode, colour and effects.
+Layer looks from Companion: position, macros, opacity, rotation, colour and effects.
 
 **What's new**
 
 - _Learn_ no longer picks up the timecode `sync` lines a playing layer sends all the time. It only learns a real change, and only the values that changed (e.g. `set layer3 composition intensity=0.4`).
 - Position macros in the connection settings, seeded with your Commander macro names. _Layer: capture position into macro_ fills one from a layer you placed in Commander. Editing macros no longer reconnects the servers.
-- New actions: _select media and position_, _position_ (macro, pixels or Picturall values), _opacity_, _rotation and spin_, _draw mode_, _colour correction_ (one setting, all ten, reset), _effect_ (by name, with parameters), _effect parameter_, _effect off_. Opacity, colour and effect parameters can step up or down. Every one has a Target and a Learn button.
+- New actions: _select media and position_, _position_ (macro, pixels or Picturall values), _opacity_, _rotation and spin_, _colour correction_ (one setting, all ten, reset), _effect_ (by name, with parameters), _effect parameter_, _effect off_. Opacity, colour and effect parameters can step up or down. Every one has a Target and a Learn button.
 - New variables per layer and server: position, opacity, effect 1 and effect 2 names.
 - New feedbacks: _Layer is at macro position_ and _Layer has effect_.
+- Ready for the Bitfocus module store: the module id is now `analogway-picturall-dual` (their manufacturer-product naming rule). Existing connections made under `picturall-pro-dual` carry over, so nothing needs re-adding. The package file is now `analogway-picturall-dual-0.2.0.tgz`.
+
+Draw mode is left out until the Picturall documentation confirms the numbers. The Commander log only shows `draw_mode=0` and `draw_mode=2`. Use _Custom command_ with Learn if you need it before then.
 
 **Which machines need it:** the Companion machine only.
 
 **What to check on the rig**
 
 1. **Effect numbering.** In Commander, set layer 1 effect 1 to Wave, then Chromakey, then Drop Shadow. `$(<label>:main_layer1_fx1)` should read the same names. If it shows a different name, the list is off: send me what Commander shows and what the variable shows.
-2. **Draw modes.** In Commander, pick each draw mode on a layer, then press Learn on a _Layer: draw mode_ action. Tell me which number each mode gives, and I'll put names in the dropdown.
-3. **Learn.** With a clip playing, change a layer's opacity in Commander and press Learn on a _Custom command_: it should give `set layerN composition intensity=...`, never a `sync` line.
-4. **Macros.** Place a layer on POS_DESK in Commander, run _capture position into macro_ for POS_DESK, then move the layer and press a _Layer: position_ key using that macro: it goes back on both servers.
-5. **Pixels.** A _Layer: position_ in pixel mode with centre 5952, 1296 and size 8754 × 1989 should match the layer calculator (−0.015625, 0.010417, 0.712402).
+2. **Learn.** With a clip playing, change a layer's opacity in Commander and press Learn on a _Custom command_: it should give `set layerN composition intensity=...`, never a `sync` line.
+3. **Macros.** Place a layer on POS_DESK in Commander, run _capture position into macro_ for POS_DESK, then move the layer and press a _Layer: position_ key using that macro: it goes back on both servers.
+4. **Pixels.** A _Layer: position_ in pixel mode with centre 5952, 1296 and size 8754 × 1989 should match the layer calculator (−0.015625, 0.010417, 0.712402).
 
 ## 0.1.0
 

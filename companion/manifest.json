@@ -1,9 +1,9 @@
 {
 	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
 	"type": "connection",
-	"id": "picturall-pro-dual",
+	"id": "analogway-picturall-dual",
 	"name": "Picturall Pro Dual",
-	"shortname": "PicturallDual",
+	"shortname": "picturall-dual",
 	"description": "Drives a main and a backup Analog Way Picturall media server from one connection",
 	"version": "0.0.0",
 	"license": "MIT",
@@ -20,8 +20,8 @@
 		"apiVersion": "0.0.0",
 		"entrypoint": "../dist/main.js"
 	},
-	"legacyIds": [],
+	"legacyIds": ["picturall-pro-dual"],
 	"manufacturer": "Analog Way",
-	"products": ["Picturall Media Server (dual)"],
-	"keywords": ["Picturall", "Media Server", "Backup", "Redundancy"]
+	"products": ["Picturall Pro Mk2", "Picturall Media Server"],
+	"keywords": ["Media Server", "Backup", "Redundancy", "Dual", "Playback"]
 }

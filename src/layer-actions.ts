@@ -43,7 +43,6 @@ export type LayerActionsSchema = {
 	layer_capture_macro: { options: { from: ServerRole; layer: number; macro: string } }
 	layer_opacity: { options: T & { layer: number; mode: SetOrStep; value: number } }
 	layer_rotation: { options: T & { layer: number; which: 'angle' | 'speed' | 'both'; angle: number; speed: number } }
-	layer_draw_mode: { options: T & { layer: number; mode: number } }
 	layer_color: { options: T & { layer: number; setting: ColorSetting; mode: SetOrStep; value: number } }
 	layer_color_all: { options: T & { layer: number } & ColorAll }
 	layer_color_reset: { options: T & { layer: number } }
@@ -340,33 +339,6 @@ export function buildLayerActions(host: LayerActionHost): CompanionActionDefinit
 					if (a.options.which !== 'angle') p.rotation_speed = Number(a.options.speed)
 					return LayerCmd.composition(a.options.layer, p)
 				}),
-		},
-		layer_draw_mode: {
-			name: 'Layer: draw mode',
-			description:
-				'The mode number Commander sends. Only Additive is confirmed so far: use Learn after picking a mode in Commander.',
-			options: [
-				TARGET_FIELD,
-				layerField,
-				{
-					type: 'dropdown',
-					id: 'mode',
-					label: 'Draw mode',
-					default: 0,
-					allowCustom: true,
-					choices: [
-						{ id: 0, label: 'Mode 0' },
-						{ id: 1, label: 'Mode 1' },
-						{ id: 2, label: 'Mode 2' },
-						{ id: 3, label: 'Mode 3' },
-					],
-				},
-			],
-			learn: (a) => {
-				const v = refState(a.options.target)?.num(`layer${a.options.layer}`, 'composition', 'draw_mode')
-				return v === undefined ? learnFail('no draw mode reported yet') : { mode: v }
-			},
-			callback: (a) => send(a.options.target, () => LayerCmd.drawMode(a.options.layer, a.options.mode)),
 		},
 		layer_color: {
 			name: 'Layer: colour correction',
