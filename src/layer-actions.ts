@@ -9,6 +9,7 @@ import {
 	type ColorSetting,
 } from './effects.js'
 import { pixelsToPosition, topLeftPixelsToPosition, type Macro, type Position } from './position.js'
+import { TARGET_FIELD } from './actions.js'
 import { Cmd, LayerCmd } from './protocol.js'
 import type { ServerState } from './state.js'
 
@@ -49,19 +50,6 @@ export type LayerActionsSchema = {
 	layer_fx: { options: T & { layer: number; slot: number; effect: number } & Fx6 }
 	layer_fx_param: { options: T & { layer: number; slot: number; param: number; mode: SetOrStep; value: number } }
 	layer_fx_off: { options: T & { layer: number; slot: number } }
-}
-
-const TARGET_FIELD: SomeCompanionActionInputField<'target'> = {
-	type: 'dropdown',
-	id: 'target',
-	label: 'Target',
-	default: 'default',
-	choices: [
-		{ id: 'default', label: 'Default (from the connection settings)' },
-		{ id: 'both', label: 'Both' },
-		{ id: 'main', label: 'Main' },
-		{ id: 'backup', label: 'Backup' },
-	],
 }
 
 const layerField: SomeCompanionActionInputField<'layer'> = {
@@ -318,7 +306,7 @@ export function buildLayerActions(host: LayerActionHost): CompanionActionDefinit
 					choices: [
 						{ id: 'angle', label: 'Rotation' },
 						{ id: 'speed', label: 'Rotation speed' },
-						{ id: 'both', label: 'Both' },
+						{ id: 'both', label: 'Rotation and speed' },
 					],
 				},
 				num('angle', 'Rotation (degrees)', 0, -3600, 3600, 0.1, "$(options:which) != 'speed'"),

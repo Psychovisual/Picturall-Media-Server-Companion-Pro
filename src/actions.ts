@@ -31,9 +31,9 @@ export const TARGET_FIELD: SomeCompanionActionInputField<'target'> = {
 	default: 'default',
 	choices: [
 		{ id: 'default', label: 'Default (from the connection settings)' },
-		{ id: 'both', label: 'Both' },
-		{ id: 'main', label: 'Main' },
-		{ id: 'backup', label: 'Backup' },
+		{ id: 'both', label: 'Main and Backup' },
+		{ id: 'main', label: 'Main only' },
+		{ id: 'backup', label: 'Backup only' },
 	],
 	tooltip: 'Which server gets the command. Can also be an expression returning both, main, backup or default.',
 }

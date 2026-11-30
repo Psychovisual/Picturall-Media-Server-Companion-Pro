@@ -1,6 +1,6 @@
 {
 	"name": "analogway-picturall-dual",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Bitfocus Companion module that drives a main and a backup Analog Way Picturall media server from one connection",
 	"main": "dist/main.js",
 	"type": "module",

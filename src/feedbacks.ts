@@ -21,8 +21,8 @@ export const CHECK_FIELD: SomeCompanionFeedbackInputField<'check'> = {
 	choices: [
 		{ id: 'main', label: 'Main' },
 		{ id: 'backup', label: 'Backup' },
-		{ id: 'both', label: 'Both agree' },
-		{ id: 'either', label: 'Either' },
+		{ id: 'both', label: 'Main and Backup agree' },
+		{ id: 'either', label: 'Main or Backup' },
 	],
 }
 
