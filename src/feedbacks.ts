@@ -13,7 +13,7 @@ export type FeedbacksSchema = {
 	playback_has_cuestack: { type: 'boolean'; options: { check: CheckOn; playback: number } }
 }
 
-const CHECK_FIELD: SomeCompanionFeedbackInputField<'check'> = {
+export const CHECK_FIELD: SomeCompanionFeedbackInputField<'check'> = {
 	type: 'dropdown',
 	id: 'check',
 	label: 'Check on',

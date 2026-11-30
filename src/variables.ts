@@ -1,6 +1,8 @@
 import type { CompanionVariableDefinitions, CompanionVariableValues } from '@companion-module/base'
 import { ROLE_LABEL, type ConnectionState, type ServerRole } from './connection.js'
 import { NUM_PLAYBACKS, ROLES, type DualController } from './controller.js'
+import { effectName } from './effects.js'
+import { fmt } from './position.js'
 import { formatTime, playStateName } from './protocol.js'
 
 export const DEFAULT_NUM_LAYERS = 32
@@ -33,6 +35,10 @@ export function buildVariableDefinitions(numLayers: number): CompanionVariableDe
 			defs[`${role}_layer${n}_playstate`] = { name: `${L}: layer ${n} play state` }
 			defs[`${role}_layer${n}_elapsed`] = { name: `${L}: layer ${n} elapsed` }
 			defs[`${role}_layer${n}_remaining`] = { name: `${L}: layer ${n} remaining` }
+			defs[`${role}_layer${n}_position`] = { name: `${L}: layer ${n} position "x, y, scale"` }
+			defs[`${role}_layer${n}_opacity`] = { name: `${L}: layer ${n} opacity (0 to 1)` }
+			defs[`${role}_layer${n}_fx1`] = { name: `${L}: layer ${n} effect 1` }
+			defs[`${role}_layer${n}_fx2`] = { name: `${L}: layer ${n} effect 2` }
 		}
 		for (let n = 1; n <= NUM_PLAYBACKS; n++) {
 			defs[`${role}_playback${n}_cuestack`] = { name: `${L}: playback ${n} cue stack` }
@@ -71,6 +77,18 @@ function computeServerValues(controller: DualController, role: ServerRole, numLa
 		v[`${role}_layer${n}_elapsed`] = s?.timecode !== undefined ? formatTime(s.timecode) : ''
 		v[`${role}_layer${n}_remaining`] =
 			s?.timecode !== undefined && s.mediaLength !== undefined ? formatTime(s.mediaLength - s.timecode) : ''
+		const o = `layer${n}`
+		const x = st.num(o, 'composition', 'x')
+		const y = st.num(o, 'composition', 'y')
+		const scale = st.num(o, 'composition', 'scale')
+		v[`${role}_layer${n}_position`] =
+			x !== undefined && y !== undefined && scale !== undefined ? `${short(x)}, ${short(y)}, ${short(scale)}` : ''
+		const opacity = st.num(o, 'composition', 'intensity')
+		v[`${role}_layer${n}_opacity`] = opacity !== undefined ? short(opacity) : ''
+		for (const slot of [1, 2]) {
+			const id = st.effect(n, slot).id
+			v[`${role}_layer${n}_fx${slot}`] = id !== undefined ? effectName(id) : ''
+		}
 	}
 	for (let n = 1; n <= NUM_PLAYBACKS; n++) {
 		const s = st.stacks.get(n)
@@ -80,6 +98,11 @@ function computeServerValues(controller: DualController, role: ServerRole, numLa
 		v[`${role}_playback${n}_progress`] = s?.progress ?? ''
 	}
 	return v
+}
+
+/** Six decimals at most, like Commander shows them */
+function short(n: number): string {
+	return fmt(Math.round(n * 1e6) / 1e6)
 }
 
 /**

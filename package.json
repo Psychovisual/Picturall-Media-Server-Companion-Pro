@@ -1,6 +1,6 @@
 {
-	"name": "picturall-pro-dual",
-	"version": "0.1.0",
+	"name": "analogway-picturall-dual",
+	"version": "0.2.0",
 	"description": "Bitfocus Companion module that drives a main and a backup Analog Way Picturall media server from one connection",
 	"main": "dist/main.js",
 	"type": "module",
@@ -10,7 +10,8 @@
 		"test": "vitest run",
 		"lint": "eslint .",
 		"format": "prettier -w .",
-		"package": "npm run build && companion-module-build"
+		"package": "yarn build && companion-module-build",
+		"check": "companion-module-check"
 	},
 	"license": "MIT",
 	"repository": {
@@ -33,5 +34,6 @@
 		"typescript-eslint": "^8.71.0",
 		"vitest": "^4.0.0"
 	},
-	"prettier": "@companion-module/tools/.prettierrc.json"
+	"prettier": "@companion-module/tools/.prettierrc.json",
+	"packageManager": "yarn@4.10.3"
 }
