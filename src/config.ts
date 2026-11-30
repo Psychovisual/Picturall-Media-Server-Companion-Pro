@@ -1,5 +1,6 @@
 import type { SomeCompanionConfigField } from '@companion-module/base'
 import type { Target } from './controller.js'
+import { DEFAULT_MACROS_TEXT } from './position.js'
 import { DEFAULT_PORT } from './protocol.js'
 
 export type ModuleConfig = {
@@ -8,6 +9,7 @@ export type ModuleConfig = {
 	port: number
 	defaultTarget: Target
 	capture: boolean
+	macros: string
 }
 
 export const DEFAULT_CONFIG: ModuleConfig = {
@@ -16,6 +18,7 @@ export const DEFAULT_CONFIG: ModuleConfig = {
 	port: DEFAULT_PORT,
 	defaultTarget: 'both',
 	capture: false,
+	macros: DEFAULT_MACROS_TEXT,
 }
 
 /** Fill in anything missing, so an older or partial config never breaks start-up. */
@@ -28,6 +31,7 @@ export function normalizeConfig(config: Partial<ModuleConfig> | undefined): Modu
 		port: Number(c.port) > 0 && Number(c.port) < 65536 ? Number(c.port) : DEFAULT_PORT,
 		defaultTarget: target === 'main' || target === 'backup' ? target : 'both',
 		capture: Boolean(c.capture),
+		macros: typeof c.macros === 'string' ? c.macros : DEFAULT_MACROS_TEXT,
 	}
 }
 
@@ -90,5 +94,21 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			width: 4,
 			default: false,
 		},
+		{
+			type: 'textinput',
+			id: 'macros',
+			label: 'Position macros',
+			tooltip:
+				'One per line: NAME = x, y, scale, in Picturall values as Commander shows them. ' +
+				'The "Layer: capture position into macro" action fills them in for you.',
+			width: 12,
+			default: DEFAULT_MACROS_TEXT,
+			multiline: true,
+		},
 	]
+}
+
+/** True when a settings change needs the connections to restart (not just a macro edit). */
+export function connectionChanged(a: ModuleConfig, b: ModuleConfig): boolean {
+	return a.mainHost !== b.mainHost || a.backupHost !== b.backupHost || a.port !== b.port
 }

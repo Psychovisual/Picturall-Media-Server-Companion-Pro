@@ -35,6 +35,20 @@ export interface StateChange {
 	cuestack?: boolean
 	/** the last `set` a user made, for the Learn button */
 	learned?: string
+	/** a layer's composition, colour or effects changed */
+	layer?: number
+}
+
+/**
+ * Controls that report state rather than a user's change. Learn never picks them:
+ * `info` is the media report, `sync` is the timecode sync each playing source sends constantly.
+ */
+export const NOT_LEARNABLE_CONTROLS = new Set(['info', 'sync'])
+const NOT_LEARNABLE_OBJECTS = /^(wallclock|timecode)/
+
+export interface EffectState {
+	id?: number
+	params: number[]
 }
 
 /**
@@ -78,6 +92,27 @@ export class ServerState {
 			this.stacks.set(index, s)
 		}
 		return s
+	}
+
+	/** Latest parameters of one control, e.g. control('layer5', 'composition') */
+	control(object: string, control: string): Record<string, string> | undefined {
+		return this.controls.get(object)?.get(control)
+	}
+
+	/** A numeric parameter of a control, or undefined if the server hasn't reported it. */
+	num(object: string, control: string, param: string): number | undefined {
+		const v = this.control(object, control)?.[param]
+		if (v === undefined || v === '') return undefined
+		const n = Number(v)
+		return Number.isFinite(n) ? n : undefined
+	}
+
+	/** Effect in slot 1 or 2 of a layer */
+	effect(layer: number, slot: number): EffectState {
+		const c = this.control(`fx_l${layer}_fx${slot}`, 'fx')
+		const params: number[] = []
+		for (let i = 1; i <= 6; i++) params.push(c?.[`param${i}`] !== undefined ? Number(c[`param${i}`]) : NaN)
+		return { id: c?.id !== undefined ? Number(c.id) : undefined, params }
 	}
 
 	/** Highest source number the server reported, or 0 before `enum_objects` arrives. */
@@ -138,16 +173,27 @@ export class ServerState {
 			perObject = new Map()
 			this.controls.set(obj.name, perObject)
 		}
-		perObject.set(cs.control, { ...(perObject.get(cs.control) ?? {}), ...cs.params })
+		const previous = perObject.get(cs.control)
+		// A real change: the control was known and at least one value differs. The first report of
+		// each control (the status burst after connecting) and repeats are not changes.
+		const changedParams = previous === undefined ? [] : Object.entries(cs.params).filter(([k, v]) => previous[k] !== v)
+		const changed = changedParams.length > 0
+		perObject.set(cs.control, { ...(previous ?? {}), ...cs.params })
 
 		const change: StateChange = {}
-		// `info` is a read-only report and the wall clock ticks constantly: neither is something to learn.
-		if (cs.control !== 'info' && obj.name !== 'wallclock' && Object.keys(cs.params).length) {
-			this.lastLearnable = `set ${obj.name} ${cs.control} ${Object.entries(cs.params)
+		if (changed && !NOT_LEARNABLE_CONTROLS.has(cs.control) && !NOT_LEARNABLE_OBJECTS.test(obj.name)) {
+			// Only the values that changed, e.g. `set layer3 composition intensity=0.4`, not the whole control.
+			// A selection always needs both collection and slot, so it keeps every value.
+			const learnParams = cs.control === 'selection' ? Object.entries(cs.params) : changedParams
+			this.lastLearnable = `set ${obj.name} ${cs.control} ${learnParams
 				.map(([k, v]) => `${k}=${/[\s,"]/.test(v) || v === '' ? JSON.stringify(v) : v}`)
 				.join(',')}`
 			change.learned = this.lastLearnable
 		}
+
+		if (obj.type === 'layer' && obj.index !== undefined) change.layer = obj.index
+		const fx = /^fx_l(\d+)_fx\d+$/.exec(obj.name)
+		if (fx) change.layer = Number(fx[1])
 
 		if (obj.type === 'source' && obj.index !== undefined) {
 			const s = this.source(obj.index)

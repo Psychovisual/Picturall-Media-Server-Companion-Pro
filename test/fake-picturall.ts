@@ -30,6 +30,9 @@ export class FakePicturall {
 	private readonly objects: { id: number; name: string }[] = []
 	private readonly sources = new Map<number, Source>()
 	private readonly stacks = new Map<number, { cuestack: number; major: number; minor: number }>()
+	/** Layer and effect controls: object name -> control -> params, echoed back on `set` */
+	readonly controls = new Map<string, Map<string, Record<string, string>>>()
+	private syncTimer: NodeJS.Timeout | null = null
 	port = 0
 
 	constructor(private readonly opts: FakeOptions = {}) {
@@ -39,7 +42,46 @@ export class FakePicturall {
 			this.objects.push({ id: id++, name: `source${i}` })
 			this.sources.set(i, { collection: 0, slot: 0, playState: 6 })
 		}
-		for (let i = 1; i <= (opts.numSources ?? 32); i++) this.objects.push({ id: id++, name: `layer${i}` })
+		for (let i = 1; i <= (opts.numSources ?? 32); i++) {
+			this.objects.push({ id: id++, name: `layer${i}` })
+			this.controls.set(
+				`layer${i}`,
+				new Map([
+					[
+						'composition',
+						{
+							x: '0.0',
+							y: '0.0',
+							scale: '1.0',
+							intensity: '1.0',
+							rotation: '0.0',
+							rotation_speed: '0.0',
+							draw_mode: '0',
+						},
+					],
+					[
+						'color',
+						Object.fromEntries(
+							['saturation', 'brightness', 'contrast', 'gamma']
+								.concat(['red', 'green', 'blue'].flatMap((c) => [`brightness_${c}`, `contrast_${c}`]))
+								.map((k) => [k, '1.0']),
+						),
+					],
+				]),
+			)
+			for (const fx of [1, 2]) {
+				this.objects.push({ id: id++, name: `fx_l${i}_fx${fx}` })
+				this.controls.set(
+					`fx_l${i}_fx${fx}`,
+					new Map([
+						[
+							'fx',
+							{ id: '0', param1: '0.0', param2: '0.5', param3: '0.5', param4: '0.5', param5: '0.5', param6: '0.5' },
+						],
+					]),
+				)
+			}
+		}
 		for (let i = 1; i <= (opts.numStacks ?? 8); i++) {
 			this.objects.push({ id: id++, name: `stack${i}` })
 			this.stacks.set(i, { cuestack: 0, major: 0, minor: 0 })
@@ -54,6 +96,7 @@ export class FakePicturall {
 	}
 
 	async close(): Promise<void> {
+		this.stopSync()
 		for (const c of this.clients) c.destroy()
 		this.clients.clear()
 		if (this.server) await new Promise<void>((resolve) => this.server!.close(() => resolve()))
@@ -108,6 +151,44 @@ export class FakePicturall {
 		else this.broadcast(line)
 	}
 
+	/** Send the timecode `sync` report a playing source sends many times a second. */
+	sendSync(source: number, timecode = 14260000000): void {
+		this.broadcast(
+			`MSG(1, ${this.objId(`source${source}`)}, 13, sync source=0,timecode=${timecode},input_offset=0,output_offset=0)`,
+		)
+	}
+
+	/** Keep sending sync lines with a changing timecode, like a playing layer. */
+	startSync(source: number, everyMs = 5): void {
+		let tc = 14260000000
+		this.syncTimer = setInterval(() => this.sendSync(source, (tc += 40000000)), everyMs)
+	}
+
+	stopSync(): void {
+		if (this.syncTimer) clearInterval(this.syncTimer)
+		this.syncTimer = null
+	}
+
+	/** Simulate a change made in Commander to a layer or effect control. */
+	changeControl(object: string, control: string, params: Record<string, string>): void {
+		const perObj = this.controls.get(object)
+		const cur = perObj?.get(control)
+		if (!perObj || !cur) throw new Error(`no control ${object} ${control}`)
+		Object.assign(cur, params)
+		this.broadcast(`MSG(1, ${this.objId(object)}, 13, ${control} ${this.paramText(cur)})`)
+	}
+
+	private paramText(p: Record<string, string>): string {
+		return Object.entries(p)
+			.map(([k, v]) => `${k}=${v}`)
+			.join(',')
+	}
+
+	private sendControls(to: net.Socket): void {
+		for (const [name, perObj] of this.controls)
+			for (const [control, p] of perObj) to.write(`MSG(1, ${this.objId(name)}, 13, ${control} ${this.paramText(p)})\n`)
+	}
+
 	/** Simulate a selection made by another controller, e.g. Commander. */
 	announceSelection(source: number, collection: number, slot: number): void {
 		this.applySelection(source, collection, slot)
@@ -155,6 +236,7 @@ export class FakePicturall {
 		if (line === 'ctrl_status') {
 			for (const i of this.sources.keys()) this.sendSourceStatus(i, sock)
 			for (const i of this.stacks.keys()) this.sendStackStatus(i, sock)
+			this.sendControls(sock)
 			return
 		}
 		if ((m = /^ctrl_status stack(\d+)$/.exec(line))) return this.sendStackStatus(Number(m[1]), sock)
@@ -179,6 +261,15 @@ export class FakePicturall {
 				s.minor = Number(m[4] ?? 0)
 				this.broadcast(`MSG(1, 0, 31, source="stack${i}.select.cue_stack", state="Done")`)
 			}
+			return
+		}
+		if ((m = /^set (\S+) (\w+) (.+)$/.exec(line)) && this.controls.get(m[1])?.has(m[2])) {
+			const params: Record<string, string> = {}
+			for (const kv of m[3].split(',')) {
+				const [k, v] = kv.split('=')
+				params[k] = v
+			}
+			this.changeControl(m[1], m[2], params)
 			return
 		}
 		if (line.startsWith('set ') || /^cue \d+$/.test(line)) return

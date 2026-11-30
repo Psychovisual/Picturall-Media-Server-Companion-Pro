@@ -1,18 +1,21 @@
 import { InstanceBase, type SomeCompanionConfigField } from '@companion-module/base'
 import { buildActions, type ActionsSchema } from './actions.js'
-import { GetConfigFields, normalizeConfig, type ModuleConfig } from './config.js'
+import { connectionChanged, GetConfigFields, normalizeConfig, type ModuleConfig } from './config.js'
 import { ROLE_LABEL } from './connection.js'
 import { DualController } from './controller.js'
 import { computeStatus } from './status.js'
 import { buildFeedbacks, type FeedbacksSchema } from './feedbacks.js'
+import { buildLayerActions, type LayerActionsSchema } from './layer-actions.js'
+import { buildLayerFeedbacks, type LayerFeedbacksSchema } from './layer-feedbacks.js'
+import { parseMacros, setMacro, type Position } from './position.js'
 import { UpgradeScripts } from './upgrades.js'
 import { buildVariableDefinitions, computeVariableValues, layerCount, VariablePublisher } from './variables.js'
 
 export type ModuleSchema = {
 	config: ModuleConfig
 	secrets: undefined
-	actions: ActionsSchema
-	feedbacks: FeedbacksSchema
+	actions: ActionsSchema & LayerActionsSchema
+	feedbacks: FeedbacksSchema & LayerFeedbacksSchema
 	variables: Record<string, string | number>
 }
 
@@ -40,7 +43,15 @@ export default class PicturallDualInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	async configUpdated(config: ModuleConfig): Promise<void> {
+		const before = this.config
 		this.config = normalizeConfig(config)
+		if (!connectionChanged(before, this.config)) {
+			// Macros, default target or capture changed: keep the connections up.
+			this.controller.defaultTarget = this.config.defaultTarget
+			this.defineActions()
+			this.defineFeedbacks()
+			return
+		}
 		this.publisher?.stop()
 		this.controller.removeAllListeners()
 		this.controller.stop()
@@ -60,8 +71,8 @@ export default class PicturallDualInstance extends InstanceBase<ModuleSchema> {
 		})
 		this.controller = controller
 
-		this.setActionDefinitions(buildActions({ controller, log: (level, msg) => this.log(level, msg) }))
-		this.setFeedbackDefinitions(buildFeedbacks(controller))
+		this.defineActions()
+		this.defineFeedbacks()
 		this.setPresetDefinitions([], {})
 
 		this.publisher = new VariablePublisher(
@@ -91,11 +102,42 @@ export default class PicturallDualInstance extends InstanceBase<ModuleSchema> {
 			if (change.playState) this.checkFeedbacks('layer_playstate')
 			if (change.selection) this.checkFeedbacks('layer_selection')
 			if (change.cuestack) this.checkFeedbacks('playback_has_cuestack')
-			if (change.source !== undefined || change.stack !== undefined) this.publisher?.request()
+			if (change.layer !== undefined) this.checkFeedbacks('layer_at_macro', 'layer_effect')
+			if (change.source !== undefined || change.stack !== undefined || change.layer !== undefined)
+				this.publisher?.request()
 		})
 
 		this.refreshStatus()
 		controller.start()
+	}
+
+	private defineActions(): void {
+		const log = (level: Parameters<InstanceBase<ModuleSchema>['log']>[0], msg: string) => this.log(level, msg)
+		this.setActionDefinitions({
+			...buildActions({ controller: this.controller, log }),
+			...buildLayerActions({
+				controller: this.controller,
+				log,
+				getMacros: () => parseMacros(this.config.macros),
+				saveMacro: (name, position) => this.saveMacro(name, position),
+			}),
+		})
+	}
+
+	private defineFeedbacks(): void {
+		this.setFeedbackDefinitions({
+			...buildFeedbacks(this.controller),
+			...buildLayerFeedbacks(this.controller, () => parseMacros(this.config.macros)),
+		})
+	}
+
+	/** Store a captured macro in the connection settings, then refresh the macro dropdowns. */
+	saveMacro(name: string, position: Position): void {
+		this.config = { ...this.config, macros: setMacro(this.config.macros, name, position) }
+		this.saveConfig(this.config, undefined)
+		this.defineActions()
+		this.defineFeedbacks()
+		this.checkFeedbacks('layer_at_macro')
 	}
 
 	private defineVariables(): void {

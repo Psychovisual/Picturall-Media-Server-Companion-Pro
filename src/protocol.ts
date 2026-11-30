@@ -6,6 +6,8 @@
  * and a Picturall Commander 3.5.8 command log captured on the rig (27 Nov 2026).
  */
 
+import { fmt } from './position.js'
+
 export const DEFAULT_PORT = 11000
 
 /** A parsed `MSG(a, objectId, code, body)` line. */
@@ -260,6 +262,44 @@ export const Cmd = {
 	},
 	playbackRelease(playback: unknown): string {
 		return `set stack${posInt(playback, 'Playback')} select cue_stack=0`
+	},
+}
+
+/** `k=v,k=v` with numbers written the way Picturall expects (always a decimal point) */
+function numberParams(params: Record<string, number>): string {
+	const parts = Object.entries(params).map(([k, v]) => {
+		if (!Number.isFinite(v)) throw new Error(`${k} must be a number, got "${v}"`)
+		return `${k}=${fmt(v)}`
+	})
+	if (!parts.length) throw new Error('Nothing to set')
+	return parts.join(',')
+}
+
+/** Commands for a layer's composition, colour and effects, as Commander sends them. */
+export const LayerCmd = {
+	composition(layer: unknown, params: Record<string, number>): string {
+		return `set layer${posInt(layer, 'Layer')} composition ${numberParams(params)}`
+	},
+	drawMode(layer: unknown, mode: unknown): string {
+		return `set layer${posInt(layer, 'Layer')} composition draw_mode=${posInt(mode, 'Draw mode', 0)}`
+	},
+	color(layer: unknown, params: Record<string, number>): string {
+		return `set layer${posInt(layer, 'Layer')} color ${numberParams(params)}`
+	},
+	/** Pick an effect: Commander always sends the id with all six parameters */
+	effect(layer: unknown, slot: unknown, id: unknown, params: readonly number[]): string {
+		const s = posInt(slot, 'Effect slot')
+		if (s > 2) throw new Error(`Effect slot must be 1 or 2, got "${slot}"`)
+		const p: Record<string, number> = {}
+		for (let i = 0; i < 6; i++) p[`param${i + 1}`] = params[i]
+		return `set fx_l${posInt(layer, 'Layer')}_fx${s} fx id=${posInt(id, 'Effect', 0)},${numberParams(p)}`
+	},
+	effectParam(layer: unknown, slot: unknown, param: unknown, value: number): string {
+		const s = posInt(slot, 'Effect slot')
+		if (s > 2) throw new Error(`Effect slot must be 1 or 2, got "${slot}"`)
+		const n = posInt(param, 'Parameter')
+		if (n > 6) throw new Error(`Parameter must be 1 to 6, got "${param}"`)
+		return `set fx_l${posInt(layer, 'Layer')}_fx${s} fx ${numberParams({ [`param${n}`]: value })}`
 	},
 }
 
