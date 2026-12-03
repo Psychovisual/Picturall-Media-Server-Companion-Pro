@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { PicturallConnection, type ConnectionState, type ServerRole } from './connection.js'
+import { Fader } from './fader.js'
 import { isNoise, parseUnknownCommand, parseVersion, startupCommands } from './protocol.js'
 import { ServerState, type StateChange } from './state.js'
 
@@ -52,6 +53,13 @@ export class DualController extends EventEmitter<ControllerEvents> {
 	readonly connections: Record<ServerRole, PicturallConnection>
 	readonly states: Record<ServerRole, ServerState> = { main: new ServerState(), backup: new ServerState() }
 	defaultTarget: Target
+	/** Opacity fades run by the module, one per server and layer */
+	readonly fader = new Fader({
+		send: (role, line) => {
+			const conn = this.connections[role]
+			if (conn.isOpen) conn.send(line)
+		},
+	})
 
 	constructor(opts: ControllerOptions) {
 		super()
@@ -80,6 +88,7 @@ export class DualController extends EventEmitter<ControllerEvents> {
 	}
 
 	stop(): void {
+		this.fader.stopAll()
 		for (const role of ROLES) this.connections[role].stop()
 	}
 

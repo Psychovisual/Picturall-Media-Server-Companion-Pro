@@ -91,6 +91,7 @@ describe('module in a stand-in Companion', () => {
 				'layer_position',
 				'layer_capture_macro',
 				'layer_opacity',
+				'layer_opacity_fade',
 				'layer_rotation',
 				'layer_color',
 				'layer_color_all',
@@ -246,5 +247,19 @@ describe('module in a stand-in Companion', () => {
 			'set layer6 color saturation=1.0,brightness=1.0,contrast=1.0,gamma=1.0,brightness_red=1.0,brightness_green=1.0,brightness_blue=1.0,contrast_red=1.0,contrast_green=1.0,contrast_blue=1.0',
 		])
 		await waitFor(() => record.variables.main_layer6_opacity === '0.75')
+	})
+
+	it('fades opacity on both servers without a Wait', async () => {
+		const { main, backup, record } = await boot()
+		await waitFor(() => record.variables.backup_layer4_opacity === '1.0', 3000, 'start-up status')
+		await record.actions.layer_opacity_fade.callback({
+			options: { target: 'both', layer: 4, to: 0, seconds: 0.2, from_mode: 'current', from: 1 },
+		})
+		await waitFor(
+			() => record.variables.main_layer4_opacity === '0.0' && record.variables.backup_layer4_opacity === '0.0',
+		)
+		const steps = ['0.8', '0.6', '0.4', '0.2', '0.0'].map((v) => `set layer4 composition intensity=${v}`)
+		expect(main.commands()).toEqual(steps)
+		expect(backup.commands()).toEqual(steps)
 	})
 })
