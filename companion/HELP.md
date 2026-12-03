@@ -4,20 +4,20 @@ One connection drives both Picturall servers: **Main** and **Backup**.
 
 ## Setup
 
-| Setting          | Default        | Notes                                                                                            |
-| ---------------- | -------------- | ------------------------------------------------------------------------------------------------ |
-| Main server IP   | 192.168.10.21  | Required                                                                                         |
-| Backup server IP | 192.168.10.22  | Leave empty for a single-server rig                                                              |
-| Control port     | 11000          | Same for both servers                                                                            |
-| Default target   | Both           | Used by every action set to _Default_                                                            |
-| Protocol capture | Off            | Writes every command sent and every line received to the Companion log (timecode ticks left out) |
-| Position macros  | Tim's 14 names | One per line: `NAME = x, y, scale` in Picturall values. Editing them never drops the connections |
+| Setting          | Default         | Notes                                                                                            |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------ |
+| Main server IP   | (empty)         | Required, e.g. 192.168.10.21                                                                     |
+| Backup server IP | (empty)         | Leave empty for a single-server rig                                                              |
+| Control port     | 11000           | Same for both servers                                                                            |
+| Default target   | Main and Backup | Used by every action set to _Default_                                                            |
+| Protocol capture | Off             | Writes every command sent and every line received to the Companion log (timecode ticks left out) |
+| Position macros  | A few examples  | One per line: `NAME = x, y, scale` in Picturall values. Editing them never drops the connections |
 
 The connection is green when both servers answer, amber ("Backup offline") when one is down, and red when both are down. Each server reconnects on its own every 2 seconds, and a server that is down never blocks the other.
 
 ## Target
 
-Every action has a **Target**: Default, Both, Main or Backup. It can also be an expression that returns `both`, `main`, `backup` or `default`, so one custom variable can point a whole page at one server.
+Every action has a **Target**: Main and Backup, Main only or Backup only. A new action starts on the connection's _Default target_. The last choice, e.g. _Main and Backup (follows the connection default)_, keeps following that setting if you change it later. It can also be an expression that returns `both`, `main`, `backup` or `default`, so one custom variable can point a whole page at one server.
 
 Commands go to every targeted server at the same moment. If a targeted server is offline, the others still get the command and the log says which server missed it.
 
@@ -37,6 +37,7 @@ Commands go to every targeted server at the same moment. If a targeted server is
 | Layer: position                                     | `set layerN composition x=,y=,scale=` from a macro, a pixel rectangle (layer calculator maths), or Picturall values                                                                                                                                                    |
 | Layer: capture position into macro                  | Reads a layer's position from Main or Backup and saves it into a macro (or a new one). Sends nothing                                                                                                                                                                   |
 | Layer: opacity                                      | Set, or step by + or -, kept within 0 to 1                                                                                                                                                                                                                             |
+| Layer: fade opacity                                 | Fades to a value over up to 10 seconds, from where the layer is or from a set value. No Wait needed: the module sends 25 small steps a second, because Picturall has no timed fade. A new fade or opacity action on the same layer takes over                          |
 | Layer: rotation and spin                            | Rotation angle, rotation speed, or both                                                                                                                                                                                                                                |
 | Layer: colour correction                            | One setting, set or step. 1.0 is neutral                                                                                                                                                                                                                               |
 | Layer: colour correction, all settings / reset      | All ten values at once, or all back to 1.0                                                                                                                                                                                                                             |
@@ -59,7 +60,7 @@ Every number field can be switched to an expression, e.g. `$(this:column)` for a
 
 ## Feedbacks
 
-Each feedback has a **Check on** option: Main, Backup, Both agree, or Either.
+Each feedback has a **Check on** option: Main, Backup, Main and Backup agree, or Main or Backup.
 
 - Server connected
 - Layer play state

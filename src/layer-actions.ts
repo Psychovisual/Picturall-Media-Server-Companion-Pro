@@ -9,6 +9,8 @@ import {
 	type ColorSetting,
 } from './effects.js'
 import { pixelsToPosition, topLeftPixelsToPosition, type Macro, type Position } from './position.js'
+import { targetField } from './actions.js'
+import { MAX_FADE_SECONDS } from './fader.js'
 import { Cmd, LayerCmd } from './protocol.js'
 import type { ServerState } from './state.js'
 
@@ -42,6 +44,9 @@ export type LayerActionsSchema = {
 	layer_position: { options: T & { layer: number } & PositionOptions }
 	layer_capture_macro: { options: { from: ServerRole; layer: number; macro: string } }
 	layer_opacity: { options: T & { layer: number; mode: SetOrStep; value: number } }
+	layer_opacity_fade: {
+		options: T & { layer: number; to: number; seconds: number; from_mode: 'current' | 'value'; from: number }
+	}
 	layer_rotation: { options: T & { layer: number; which: 'angle' | 'speed' | 'both'; angle: number; speed: number } }
 	layer_color: { options: T & { layer: number; setting: ColorSetting; mode: SetOrStep; value: number } }
 	layer_color_all: { options: T & { layer: number } & ColorAll }
@@ -49,19 +54,6 @@ export type LayerActionsSchema = {
 	layer_fx: { options: T & { layer: number; slot: number; effect: number } & Fx6 }
 	layer_fx_param: { options: T & { layer: number; slot: number; param: number; mode: SetOrStep; value: number } }
 	layer_fx_off: { options: T & { layer: number; slot: number } }
-}
-
-const TARGET_FIELD: SomeCompanionActionInputField<'target'> = {
-	type: 'dropdown',
-	id: 'target',
-	label: 'Target',
-	default: 'default',
-	choices: [
-		{ id: 'default', label: 'Default (from the connection settings)' },
-		{ id: 'both', label: 'Both' },
-		{ id: 'main', label: 'Main' },
-		{ id: 'backup', label: 'Backup' },
-	],
 }
 
 const layerField: SomeCompanionActionInputField<'layer'> = {
@@ -190,6 +182,7 @@ const round = (v: number) => Math.round(v * 1e6) / 1e6
 export function buildLayerActions(host: LayerActionHost): CompanionActionDefinitions<LayerActionsSchema> {
 	const c = host.controller
 	const macros = host.getMacros()
+	const TARGET_FIELD = targetField(c.defaultTarget)
 
 	const send = (target: unknown, build: () => string | string[]) => {
 		let cmds: string | string[]
@@ -301,8 +294,56 @@ export function buildLayerActions(host: LayerActionHost): CompanionActionDefinit
 						const cur = refState(a.options.target)?.num(`layer${a.options.layer}`, 'composition', 'intensity') ?? 1
 						v = cur + v
 					}
+					for (const role of c.resolveTarget(a.options.target)) c.fader.cancel(role, Number(a.options.layer))
 					return LayerCmd.composition(a.options.layer, { intensity: round(clamp(v, 0, 1)) })
 				}),
+		},
+		layer_opacity_fade: {
+			name: 'Layer: fade opacity',
+			description:
+				'Fades the layer opacity to a value over time, no Wait needed. Picturall has no timed fade, so the module sends ' +
+				'25 small steps a second. A new fade or opacity action on the same layer takes over from where it is.',
+			options: [
+				TARGET_FIELD,
+				layerField,
+				num('to', 'Fade to (0 to 1)', 0, 0, 1, 0.01),
+				num('seconds', `Time (seconds, up to ${MAX_FADE_SECONDS})`, 1, 0, MAX_FADE_SECONDS, 0.1),
+				{
+					type: 'dropdown',
+					id: 'from_mode',
+					label: 'Start from',
+					default: 'current',
+					disableAutoExpression: true,
+					choices: [
+						{ id: 'current', label: 'Where the layer is now' },
+						{ id: 'value', label: 'A set value' },
+					],
+				},
+				num('from', 'Start value (0 to 1)', 1, 0, 1, 0.01, "$(options:from_mode) == 'value'"),
+			],
+			callback: (a) => {
+				const o = a.options
+				const layer = Number(o.layer)
+				if (!Number.isInteger(layer) || layer < 1) {
+					host.log('warn', `Action skipped: Layer must be a whole number of at least 1, got "${o.layer}"`)
+					return
+				}
+				const to = clamp(Number(o.to), 0, 1)
+				const seconds = Number(o.seconds)
+				if (!Number.isFinite(to) || !Number.isFinite(seconds)) {
+					host.log('warn', 'Action skipped: fade value and time must be numbers')
+					return
+				}
+				const roles = c.resolveTarget(o.target)
+				for (const role of roles) c.fader.cancel(role, layer)
+				for (const role of roles) {
+					const from =
+						o.from_mode === 'value'
+							? clamp(Number(o.from), 0, 1)
+							: (c.states[role].num(`layer${layer}`, 'composition', 'intensity') ?? 1)
+					c.fader.start(role, layer, from, to, seconds, (v) => LayerCmd.composition(layer, { intensity: v }))
+				}
+			},
 		},
 		layer_rotation: {
 			name: 'Layer: rotation and spin',
@@ -318,7 +359,7 @@ export function buildLayerActions(host: LayerActionHost): CompanionActionDefinit
 					choices: [
 						{ id: 'angle', label: 'Rotation' },
 						{ id: 'speed', label: 'Rotation speed' },
-						{ id: 'both', label: 'Both' },
+						{ id: 'both', label: 'Rotation and speed' },
 					],
 				},
 				num('angle', 'Rotation (degrees)', 0, -3600, 3600, 0.1, "$(options:which) != 'speed'"),

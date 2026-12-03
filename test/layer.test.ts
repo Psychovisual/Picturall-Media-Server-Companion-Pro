@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { targetField } from '../src/actions.js'
+import { DEFAULT_CONFIG } from '../src/config.js'
+import { keepPre021Defaults } from '../src/upgrades.js'
 import { EFFECT_CHOICES, effectName } from '../src/effects.js'
 import { resolvePosition } from '../src/layer-actions.js'
 import { samePosition } from '../src/layer-feedbacks.js'
@@ -49,10 +52,10 @@ describe('macros', () => {
 			{ name: 'C', position: null },
 		])
 	})
-	it('seeds Tim’s Commander macro names, none captured', () => {
+	it('the default list parses: three examples and one not captured', () => {
 		const m = parseMacros(DEFAULT_MACROS_TEXT)
-		expect(m).toHaveLength(14)
-		expect(m[0]).toEqual({ name: 'POS_BKG_V2', position: null })
+		expect(m[1]).toEqual({ name: 'LEFT_HALF', position: { x: -0.25, y: 0, scale: 0.5 } })
+		expect(m[3]).toEqual({ name: 'NOT_CAPTURED_YET', position: null })
 	})
 	it('setMacro replaces one line and keeps the rest', () => {
 		const text = '# note\nA =\nB = 1.0, 1.0, 1.0'
@@ -132,5 +135,48 @@ describe('Learn', () => {
 		expect(change?.layer).toBe(1)
 		expect(st.effect(1, 1)).toEqual({ id: 4, params: [0.3, 0.5, 0.5, 0.5, 0.5, 0.5] })
 		expect(st.effect(1, 2).id).toBeUndefined()
+	})
+})
+
+describe('0.2.1 defaults and upgrade', () => {
+	const run = (config: Record<string, unknown> | null) =>
+		keepPre021Defaults({} as never, { config: config as never, secrets: null, actions: [], feedbacks: [] })
+
+	it('new connections start empty, with example macros', () => {
+		expect(DEFAULT_CONFIG.mainHost).toBe('')
+		expect(DEFAULT_CONFIG.backupHost).toBe('')
+		expect(parseMacros(DEFAULT_CONFIG.macros).map((m) => m.name)).toEqual([
+			'FULL_CANVAS',
+			'LEFT_HALF',
+			'RIGHT_HALF',
+			'NOT_CAPTURED_YET',
+		])
+	})
+	it('keeps what an older connection saved', () => {
+		const saved = { mainHost: '10.0.0.1', backupHost: '', port: 11000, macros: 'A = 1, 2, 3' }
+		expect(run(saved).updatedConfig).toBeNull()
+	})
+	it('gives a 0.1 connection the old addresses and macro names back', () => {
+		const out = run({ port: 11000 }).updatedConfig as Record<string, unknown>
+		expect(out.mainHost).toBe('192.168.10.21')
+		expect(out.backupHost).toBe('192.168.10.22')
+		expect(parseMacros(String(out.macros))).toHaveLength(14)
+		expect(run(null).updatedConfig).toBeNull()
+	})
+})
+
+describe('Target option', () => {
+	it('new actions start on the connection default, and Default names the servers', () => {
+		const f = targetField('both') as { default: string; choices: { id: string; label: string }[] }
+		expect(f.default).toBe('both')
+		expect(f.choices.map((c) => c.label)).toEqual([
+			'Main and Backup',
+			'Main only',
+			'Backup only',
+			'Main and Backup (follows the connection default)',
+		])
+		const m = targetField('main') as { default: string; choices: { id: string; label: string }[] }
+		expect(m.default).toBe('main')
+		expect(m.choices.at(-1)).toEqual({ id: 'default', label: 'Main only (follows the connection default)' })
 	})
 })

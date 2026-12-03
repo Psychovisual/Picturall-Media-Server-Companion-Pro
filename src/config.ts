@@ -13,8 +13,8 @@ export type ModuleConfig = {
 }
 
 export const DEFAULT_CONFIG: ModuleConfig = {
-	mainHost: '192.168.10.21',
-	backupHost: '192.168.10.22',
+	mainHost: '',
+	backupHost: '',
 	port: DEFAULT_PORT,
 	defaultTarget: 'both',
 	capture: false,
@@ -45,13 +45,14 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			label: '',
 			width: 12,
 			value:
-				'One connection drives both Picturall servers. Every action has a Target: Default, Both, Main or Backup. ' +
+				'One connection drives both Picturall servers. Every action has a Target: Default, Main and Backup, Main only or Backup only. ' +
 				'Leave the Backup address empty for a single-server rig.',
 		},
 		{
 			type: 'textinput',
 			id: 'mainHost',
 			label: 'Main server IP',
+			tooltip: 'e.g. 192.168.10.21',
 			width: 6,
 			default: DEFAULT_CONFIG.mainHost,
 			regex: IP_OR_HOST,
@@ -60,6 +61,7 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			type: 'textinput',
 			id: 'backupHost',
 			label: 'Backup server IP (empty = no backup)',
+			tooltip: 'e.g. 192.168.10.22',
 			width: 6,
 			default: DEFAULT_CONFIG.backupHost,
 			regex: IP_OR_HOST,
@@ -81,7 +83,7 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			width: 4,
 			default: 'both',
 			choices: [
-				{ id: 'both', label: 'Both' },
+				{ id: 'both', label: 'Main and Backup' },
 				{ id: 'main', label: 'Main only' },
 				{ id: 'backup', label: 'Backup only' },
 			],

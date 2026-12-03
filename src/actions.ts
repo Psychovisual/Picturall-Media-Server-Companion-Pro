@@ -1,5 +1,5 @@
 import type { CompanionActionDefinitions, SomeCompanionActionInputField } from '@companion-module/base'
-import type { DualController, LogLevel, TargetOption } from './controller.js'
+import type { DualController, LogLevel, Target, TargetOption } from './controller.js'
 import { Cmd, parseLayerList, PlayState, type SeekKind } from './protocol.js'
 
 /** What the actions need from the module. Kept small so tests can provide a stub. */
@@ -24,18 +24,31 @@ export type ActionsSchema = {
 	custom_command: { options: T & { command: string } }
 }
 
-export const TARGET_FIELD: SomeCompanionActionInputField<'target'> = {
-	type: 'dropdown',
-	id: 'target',
-	label: 'Target',
-	default: 'default',
-	choices: [
-		{ id: 'default', label: 'Default (from the connection settings)' },
-		{ id: 'both', label: 'Both' },
-		{ id: 'main', label: 'Main' },
-		{ id: 'backup', label: 'Backup' },
-	],
-	tooltip: 'Which server gets the command. Can also be an expression returning both, main, backup or default.',
+export const TARGET_LABEL: Record<Target, string> = {
+	both: 'Main and Backup',
+	main: 'Main only',
+	backup: 'Backup only',
+}
+
+/**
+ * The Target option. A new action starts on the connection's default target, so it shows the real
+ * servers. "Default" stays for actions that should follow the connection setting, and names what
+ * that setting is now.
+ */
+export function targetField(defaultTarget: Target): SomeCompanionActionInputField<'target'> {
+	return {
+		type: 'dropdown',
+		id: 'target',
+		label: 'Target',
+		default: defaultTarget,
+		choices: [
+			{ id: 'both', label: TARGET_LABEL.both },
+			{ id: 'main', label: TARGET_LABEL.main },
+			{ id: 'backup', label: TARGET_LABEL.backup },
+			{ id: 'default', label: `${TARGET_LABEL[defaultTarget]} (follows the connection default)` },
+		],
+		tooltip: 'Which server gets the command. Can also be an expression returning both, main, backup or default.',
+	}
 }
 
 function numberField<K extends string>(
@@ -71,6 +84,7 @@ const PLAY_COMMAND: Record<'play' | 'pause' | 'stop', number> = {
 
 export function buildActions(host: ActionHost): CompanionActionDefinitions<ActionsSchema> {
 	const c = host.controller
+	const TARGET_FIELD = targetField(c.defaultTarget)
 	return {
 		select_media: {
 			name: 'Layer: select media',

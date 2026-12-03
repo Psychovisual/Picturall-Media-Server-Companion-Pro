@@ -92,8 +92,8 @@ export function fmt(n: number): string {
 	return s
 }
 
-/** Tim's Commander macro names, as a starting list to capture into. */
-export const SEED_MACRO_NAMES = [
+/** The macro names 0.2.0 started with. Connections made before 0.2.1 keep them (see upgrades.ts). */
+export const LEGACY_SEED_MACRO_NAMES = [
 	'POS_BKG_V2',
 	'POS_DESK',
 	'POS_DESK_x3_V2',
@@ -110,7 +110,18 @@ export const SEED_MACRO_NAMES = [
 	'POS_TROPHY_BRACKET_DR',
 ]
 
-export const DEFAULT_MACROS_TEXT =
+const MACROS_HEADER =
 	'# One macro per line: NAME = x, y, scale (Picturall values, as Commander shows them)\n' +
-	'# Fill them with the "Layer: capture position into macro" action.\n' +
-	SEED_MACRO_NAMES.map((n) => `${n} =`).join('\n')
+	'# Fill them with the "Layer: capture position into macro" action.\n'
+
+/** What a new connection starts with: a few examples to replace with your own. */
+export const DEFAULT_MACROS_TEXT =
+	MACROS_HEADER +
+	'# Examples, replace them with your own:\n' +
+	'FULL_CANVAS = 0.0, 0.0, 1.0\n' +
+	'LEFT_HALF = -0.25, 0.0, 0.5\n' +
+	'RIGHT_HALF = 0.25, 0.0, 0.5\n' +
+	'NOT_CAPTURED_YET ='
+
+/** The macro list 0.2.0 started with, for connections made before 0.2.1. */
+export const LEGACY_MACROS_TEXT = MACROS_HEADER + LEGACY_SEED_MACRO_NAMES.map((n) => `${n} =`).join('\n')
